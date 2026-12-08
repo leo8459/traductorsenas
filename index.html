@@ -3,12 +3,140 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>traductorseñas</title>
+  <meta name="theme-color" content="#f4f7f6">
+  <title>Traductor de señas</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.mjs"></script>
 </head>
 <body>
-  <main>
-    <h1>Traductor de señas</h1>
-    <p>Punto de partida del proyecto.</p>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./">
+        <span class="brand-icon" aria-hidden="true">✋︎</span>
+        Traductor de señas
+      </a>
+      <a class="header-link" href="#entrenamiento">Entrenar mis señas <span aria-hidden="true">↘</span></a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="intro">
+      <h1>De señas a texto</h1>
+      <p>Reconoce las letras y los números de la Lengua de Señas Boliviana (LSB) con tu cámara.</p>
+    </div>
+
+    <div class="workspace">
+      <section class="card camera-card" aria-labelledby="camera-title">
+        <div class="section-heading">
+          <h2 id="camera-title">Cámara</h2>
+          <span class="camera-status" id="camera-status" data-state="off" role="status">Apagada</span>
+        </div>
+        <div class="viewfinder" id="viewfinder">
+          <video id="video" autoplay playsinline muted hidden></video>
+          <canvas id="overlay" aria-hidden="true" hidden></canvas>
+          <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="camera-placeholder" id="camera-placeholder">
+            <span class="camera-icon" aria-hidden="true"></span>
+            <strong id="camera-placeholder-title">Cámara apagada</strong>
+            <span>Actívala para empezar.</span>
+          </div>
+          <div class="capture-counter" id="capture-counter" aria-hidden="true" hidden></div>
+        </div>
+        <div class="camera-controls">
+          <button class="button primary" id="camera-toggle" type="button">Activar cámara</button>
+          <label class="check"><input id="show-landmarks" type="checkbox" checked> Mostrar puntos de la mano</label>
+        </div>
+        <p class="notice" id="camera-error" role="alert" hidden></p>
+      </section>
+
+      <section class="card translation-card" aria-labelledby="translation-title">
+        <div class="section-heading">
+          <h2 id="translation-title">Traducción</h2>
+          <select id="mode" aria-label="Modo de reconocimiento">
+            <option value="lsb-alphabet">LSB · Abecedario</option>
+            <option value="lsb-numbers">LSB · Números</option>
+            <option value="demo">Demostración</option>
+            <option value="custom" disabled>Mis señas</option>
+          </select>
+        </div>
+        <div class="prediction">
+          <div class="prediction-title">Seña detectada</div>
+          <div class="prediction-value" id="prediction" role="status">—</div>
+          <div class="confidence-line">
+            <span id="prediction-hint">Activa la cámara para comenzar.</span>
+            <span id="confidence" hidden></span>
+          </div>
+          <progress id="confidence-bar" aria-label="Confianza de la predicción" max="100" value="0" hidden></progress>
+        </div>
+        <div class="text-heading">
+          <label for="transcript">Texto</label>
+          <label class="check"><input id="auto-add" type="checkbox"> Añadir automáticamente</label>
+        </div>
+        <textarea id="transcript" rows="3" placeholder="Aquí aparecerán las señas que añadas."></textarea>
+        <div class="text-actions">
+          <button class="button secondary add-button" id="append" type="button" disabled>Añadir seña</button>
+          <button class="button quiet" id="space" type="button" disabled>Espacio</button>
+          <button class="button quiet" id="copy" type="button" disabled>Copiar</button>
+          <button class="button quiet" id="clear" type="button" disabled>Limpiar</button>
+        </div>
+        <span class="sr-only" id="text-status" role="status"></span>
+      </section>
+    </div>
+
+    <details class="card demo-help" id="lsb-help" open>
+      <summary>Abecedario y números de LSB</summary>
+      <p>Mantén la cara, los hombros y las manos dentro del encuadre. Haz una seña a la vez y baja la mano brevemente antes de pasar a la siguiente.</p>
+      <div class="sign-catalog">
+        <div>
+          <h3>Abecedario</h3>
+          <p class="sign-symbols" aria-label="Letras disponibles">A B C D E F G H I J K L LL M N Ñ O P Q R S T U V W X Y Z</p>
+        </div>
+        <div>
+          <h3>Números</h3>
+          <p class="sign-symbols" aria-label="Números disponibles">0 1 2 3 4 5 6 7 8 9 10</p>
+        </div>
+      </div>
+      <p>Para escribir un número como 2026, muestra cada dígito por separado. Para escribir CH o RR, muestra las letras una a una.</p>
+      <p><a href="https://www.minsalud.gob.bo/component/jdownloads/send/20-normas-discapacidad/702-guia-del-buen-trato-a-las-personas-con-discapacidad-en-los-servicios-de-salud?Itemid=519#page=46" target="_blank" rel="noopener noreferrer">Ver la lámina oficial de señas <span aria-hidden="true">↗</span></a></p>
+    </details>
+
+    <details class="card demo-help" id="demo-help" hidden>
+      <summary>Gestos de demostración</summary>
+      <p>Prueba con una mano. Mantén el gesto un momento frente a la cámara.</p>
+      <ul>
+        <li>✊ Puño cerrado</li>
+        <li>✋ Palma abierta</li>
+        <li>☝️ Índice arriba</li>
+        <li>👎 Pulgar abajo</li>
+        <li>👍 Pulgar arriba</li>
+        <li>✌️ Victoria</li>
+        <li>🤟 Te quiero</li>
+      </ul>
+    </details>
+
+    <section class="card training-card" id="entrenamiento" aria-labelledby="training-title">
+      <div class="section-heading">
+        <h2 id="training-title">Entrenar mis señas</h2>
+        <span class="model-status" id="model-status">Sin modelo propio</span>
+      </div>
+      <p>Graba al menos dos señas estáticas, con 20 ejemplos por seña. Mantén la forma y varía un poco el ángulo y la distancia durante cada grabación.</p>
+      <form class="sample-form" id="sample-form">
+        <div class="field">
+          <label for="sample-label">Palabra o letra</label>
+          <input id="sample-label" type="text" maxlength="32" placeholder="Ej. A" list="sample-labels" required>
+          <datalist id="sample-labels"></datalist>
+        </div>
+        <button class="button secondary" id="capture" type="submit" disabled>Grabar 5 segundos</button>
+      </form>
+      <p class="training-feedback" id="training-feedback" role="status">Activa la cámara para grabar ejemplos.</p>
+      <ul class="sample-list" id="sample-list" aria-label="Señas grabadas" hidden></ul>
+      <div class="training-actions">
+        <button class="button primary" id="train" type="button" disabled>Entrenar red neuronal</button>
+        <progress id="training-progress" aria-label="Progreso del entrenamiento" max="100" value="0" hidden></progress>
+      </div>
+    </section>
+
+    <footer>El reconocimiento se ejecuta en tu navegador. Los datos de entrenamiento se guardan en este navegador como coordenadas de las manos.</footer>
   </main>
 </body>
 </html>
