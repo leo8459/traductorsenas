@@ -1,2 +1,2 @@
 RewriteEngine On
-RewriteRule "(^|/)\.git(?:/|$)" - [F,NC]
+RewriteRule "(^|/)(?:\.git|database)(?:/|$)|\.sql$" - [F,NC]

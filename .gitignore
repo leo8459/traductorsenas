@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+# Copia privada de MySQL con identificadores y coordenadas de manos.
+database/schema.sql

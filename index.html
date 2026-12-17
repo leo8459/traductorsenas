@@ -3,140 +3,271 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f7f6">
-  <title>Traductor de señas</title>
+  <meta name="theme-color" content="#f8f8fc">
+  <title>Traductor de señas · LSB</title>
+  <link rel="icon" href="assets/ui/logo.svg" type="image/svg+xml">
+  <link rel="preload" as="font" type="font/woff2" href="assets/ui/dm-sans-latin-wght-normal.woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.mjs"></script>
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="./">
-        <span class="brand-icon" aria-hidden="true">✋︎</span>
-        Traductor de señas
+      <a class="brand" href="#traductor" aria-label="Señas LSB, inicio">
+        <img src="assets/ui/logo.svg" alt="" width="42" height="42">
+        <span>Señas <b>LSB</b></span>
       </a>
-      <a class="header-link" href="#entrenamiento">Entrenar mis señas <span aria-hidden="true">↘</span></a>
+      <nav aria-label="Navegación principal">
+        <a id="translation-link" href="#traductor" aria-current="page"><svg class="icon icon-translate" aria-hidden="true"><use href="assets/ui/icons.svg#translate"/></svg> Traductor</a>
+        <a href="#senas-bolivia" aria-haspopup="dialog"><svg class="icon icon-book" aria-hidden="true"><use href="assets/ui/icons.svg#book"/></svg> Guía de señas</a>
+      </nav>
+      <button class="button outline help-button" id="help-open" type="button" aria-haspopup="dialog">
+        <svg class="icon icon-help" aria-hidden="true"><use href="assets/ui/icons.svg#help"/></svg> <span>Cómo usar</span>
+      </button>
     </div>
   </header>
 
   <main class="container">
     <div class="intro">
-      <h1>De señas a texto</h1>
-      <p>Reconoce las letras y los números de la Lengua de Señas Boliviana (LSB) con tu cámara.</p>
+      <div>
+        <h1 id="translation-title">Lenguaje de <em>señas<svg viewBox="0 0 120 12" aria-hidden="true"><path fill="#ffbd46" d="M2 8Q44-5 116 4q6 1 2 4Q61 3 5 12Q-1 12 2 8"/></svg></em></h1>
+        <p>Activa la cámara y pulsa «Leer seña» para reconocer una letra o un número.</p>
+      </div>
+      <div class="reader-status" role="status">
+        <svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#scan"/></svg>
+        <div><strong>Señas disponibles</strong><span id="reader-sources">Cargando tus señas…</span></div>
+      </div>
     </div>
 
-    <div class="workspace">
+    <div class="workspace" id="workspace" data-camera="off">
       <section class="card camera-card" aria-labelledby="camera-title">
         <div class="section-heading">
-          <h2 id="camera-title">Cámara</h2>
+          <h2 id="camera-title"><svg class="icon icon-camera" aria-hidden="true"><use href="assets/ui/icons.svg#camera"/></svg> Cámara</h2>
           <span class="camera-status" id="camera-status" data-state="off" role="status">Apagada</span>
         </div>
         <div class="viewfinder" id="viewfinder">
           <video id="video" autoplay playsinline muted hidden></video>
           <canvas id="overlay" aria-hidden="true" hidden></canvas>
-          <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-          <div class="camera-placeholder" id="camera-placeholder">
-            <span class="camera-icon" aria-hidden="true"></span>
-            <strong id="camera-placeholder-title">Cámara apagada</strong>
-            <span>Actívala para empezar.</span>
+          <div class="camera-placeholder" id="camera-placeholder" aria-hidden="true">
+            <svg class="scenery" viewBox="0 0 600 330" preserveAspectRatio="none">
+              <path fill="#e1dbfc" d="M0 149Q48 63 114 109T250 155Q313 169 438 65T600 38V330H0Z"/>
+              <path fill="#d6cdf9" d="M0 257Q53 205 121 242T261 246Q344 189 441 235T600 212V330H0Z"/>
+            </svg>
+            <img class="welcome" src="assets/ui/saludo.png" alt="" fetchpriority="high">
+            <svg class="twinkle" viewBox="0 0 38 42"><path fill="#8865dd" d="M16 7q1 14 14 16Q17 25 16 40 14 25 2 23 14 21 16 7"/><path fill="#a188ea" d="M31 0q1 6 7 7-6 1-7 8-1-7-7-8 6-1 7-7"/></svg>
           </div>
-          <div class="capture-counter" id="capture-counter" aria-hidden="true" hidden></div>
-        </div>
-        <div class="camera-controls">
-          <button class="button primary" id="camera-toggle" type="button">Activar cámara</button>
-          <label class="check"><input id="show-landmarks" type="checkbox" checked> Mostrar puntos de la mano</label>
+          <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="capture-counter" id="capture-counter" role="status" hidden></div>
+          <button class="button outline camera-size" id="fullscreen-enter" type="button" aria-controls="workspace"><svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#expand"/></svg> Pantalla completa</button>
+          <button class="button outline camera-size" id="fullscreen-exit" type="button" aria-label="Salir de pantalla completa" title="Salir de pantalla completa (Esc)" hidden><svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#collapse"/></svg> Salir</button>
         </div>
         <p class="notice" id="camera-error" role="alert" hidden></p>
+        <div class="camera-controls">
+          <button class="button primary" id="camera-toggle" type="button">
+            <svg class="icon icon-camera" aria-hidden="true"><use href="assets/ui/icons.svg#camera"/></svg> <svg class="icon icon-stop" aria-hidden="true"><use href="assets/ui/icons.svg#stop"/></svg> <span id="camera-action">Activar cámara</span>
+          </button>
+          <button class="button primary" id="read-image" type="button" disabled>
+            <svg class="icon icon-scan" aria-hidden="true"><use href="assets/ui/icons.svg#scan"/></svg> <span id="read-label">Leer seña</span>
+          </button>
+        </div>
+        <div class="camera-options">
+          <label class="switch"><input id="show-landmarks" type="checkbox" role="switch" checked> Mostrar puntos de la mano</label>
+        </div>
+        <details class="training-card" id="entrenamiento">
+          <summary>
+            <svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#learn"/></svg>
+            Guardar y gestionar mis señas
+            <svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#down"/></svg>
+          </summary>
+          <p>Elige una seña o pulsa «Seguir entrenando». Para <strong>LL, J, Ñ, Z y 10</strong>, haz el movimiento completo una vez en 5 segundos. Para las demás, mantén la postura.</p>
+          <form class="sample-form" id="sample-form">
+            <div class="field">
+              <label for="sample-label">Seña que vas a guardar</label>
+              <div class="select-wrap">
+                <select id="sample-label" required>
+                  <option value="" disabled selected>Elige una seña</option>
+                  <optgroup id="alphabet-options" label="Abecedario"></optgroup>
+                  <optgroup id="number-options" label="Números"></optgroup>
+                </select>
+                <svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#down"/></svg>
+              </div>
+            </div>
+            <button class="button secondary" id="capture" type="submit" disabled><svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#camera"/></svg> <span id="capture-label">Grabar 5 s</span></button>
+          </form>
+          <p class="training-feedback" id="training-feedback" role="status">Cargando tus señas…</p>
+          <ul class="sample-list" id="sample-list" aria-label="Señas grabadas" hidden></ul>
+          <div class="training-actions" id="training-actions" hidden>
+            <p>Los movimientos se aprenden al guardarlos. Para afinar las posturas fijas, graba al menos 20 ejemplos de cada una.</p>
+            <button class="button secondary" id="train" type="button" disabled>Entrenar mis señas</button>
+            <progress id="training-progress" aria-label="Progreso del entrenamiento" max="100" value="0" hidden></progress>
+          </div>
+        </details>
       </section>
 
-      <section class="card translation-card" aria-labelledby="translation-title">
+      <section class="card translation-card" id="translation-panel" aria-labelledby="result-title">
         <div class="section-heading">
-          <h2 id="translation-title">Traducción</h2>
-          <select id="mode" aria-label="Modo de reconocimiento">
-            <option value="lsb-alphabet">LSB · Abecedario</option>
-            <option value="lsb-numbers">LSB · Números</option>
-            <option value="demo">Demostración</option>
-            <option value="custom" disabled>Mis señas</option>
-          </select>
+          <h2 id="result-title"><svg class="icon icon-message" aria-hidden="true"><use href="assets/ui/icons.svg#message"/></svg> Traducción</h2>
+          <label class="switch voice"><svg class="icon icon-speaker" aria-hidden="true"><use href="assets/ui/icons.svg#speaker"/></svg> Leer en voz alta <input id="speak-result" type="checkbox" role="switch" checked></label>
         </div>
         <div class="prediction">
-          <div class="prediction-title">Seña detectada</div>
-          <div class="prediction-value" id="prediction" role="status">—</div>
-          <div class="confidence-line">
-            <span id="prediction-hint">Activa la cámara para comenzar.</span>
-            <span id="confidence" hidden></span>
+          <div class="prediction-line">
+            <div class="prediction-tile">
+              <svg class="icon icon-hand" aria-hidden="true"><use href="assets/ui/icons.svg#hand"/></svg>
+              <span id="prediction" role="status"></span>
+            </div>
+            <div class="prediction-info">
+              <div class="prediction-title" id="prediction-title">Esperando una seña</div>
+              <span id="prediction-hint">Activa la cámara para empezar.</span>
+              <div class="confidence" id="confidence" hidden>
+                <div>Confianza estimada <strong id="confidence-value"></strong></div>
+                <meter id="confidence-meter" aria-label="Confianza estimada" min="0" max="100" value="0"></meter>
+              </div>
+            </div>
           </div>
-          <progress id="confidence-bar" aria-label="Confianza de la predicción" max="100" value="0" hidden></progress>
+          <div class="alternatives" id="alternatives" hidden>
+            <p id="alternatives-title">Otras posibilidades</p>
+            <div id="alternative-list" role="group" aria-labelledby="alternatives-title"></div>
+          </div>
         </div>
+        <div class="add-row">
+          <button class="button secondary" id="append" type="button" disabled><svg class="icon icon-plus" aria-hidden="true"><use href="assets/ui/icons.svg#plus"/></svg> Añadir seña</button>
+          <label class="switch"><input id="auto-add" type="checkbox" role="switch"> Añadir automáticamente</label>
+        </div>
+        <section class="examples" aria-labelledby="examples-heading">
+          <div class="examples-header">
+            <h3 id="examples-heading">Ejemplos</h3>
+            <button type="button" class="tool" id="examples-all" aria-haspopup="dialog">Ver todos</button>
+            <button class="tool" type="button" id="examples-prev" aria-label="Ejemplos anteriores" aria-controls="example-list"><svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#down"/></svg></button>
+            <button class="tool" type="button" id="examples-next" aria-label="Ejemplos siguientes" aria-controls="example-list"><svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#down"/></svg></button>
+          </div>
+          <div id="example-list"></div>
+          <p>Toca una foto para ver cómo hacer la seña.</p>
+        </section>
         <div class="text-heading">
-          <label for="transcript">Texto</label>
-          <label class="check"><input id="auto-add" type="checkbox"> Añadir automáticamente</label>
+          <label for="transcript">Tu texto</label>
+          <span id="text-status" role="status"></span>
         </div>
-        <textarea id="transcript" rows="3" placeholder="Aquí aparecerán las señas que añadas."></textarea>
-        <div class="text-actions">
-          <button class="button secondary add-button" id="append" type="button" disabled>Añadir seña</button>
-          <button class="button quiet" id="space" type="button" disabled>Espacio</button>
-          <button class="button quiet" id="copy" type="button" disabled>Copiar</button>
-          <button class="button quiet" id="clear" type="button" disabled>Limpiar</button>
+        <div class="text-editor">
+          <textarea id="transcript" rows="2" placeholder="Aquí aparecerán las señas que añadas…"></textarea>
+          <div class="text-actions">
+            <button class="tool" id="space" type="button" disabled><svg class="icon icon-space" aria-hidden="true"><use href="assets/ui/icons.svg#space"/></svg> Espacio</button>
+            <button class="tool" id="copy" type="button" disabled><svg class="icon icon-copy" aria-hidden="true"><use href="assets/ui/icons.svg#copy"/></svg> <span id="copy-action">Copiar</span></button>
+            <button class="tool" id="clear" type="button" disabled><svg class="icon icon-trash" aria-hidden="true"><use href="assets/ui/icons.svg#trash"/></svg> Limpiar</button>
+          </div>
         </div>
-        <span class="sr-only" id="text-status" role="status"></span>
       </section>
+
     </div>
 
-    <details class="card demo-help" id="lsb-help" open>
-      <summary>Abecedario y números de LSB</summary>
-      <p>Mantén la cara, los hombros y las manos dentro del encuadre. Haz una seña a la vez y baja la mano brevemente antes de pasar a la siguiente.</p>
-      <div class="sign-catalog">
-        <div>
-          <h3>Abecedario</h3>
-          <p class="sign-symbols" aria-label="Letras disponibles">A B C D E F G H I J K L LL M N Ñ O P Q R S T U V W X Y Z</p>
-        </div>
-        <div>
-          <h3>Números</h3>
-          <p class="sign-symbols" aria-label="Números disponibles">0 1 2 3 4 5 6 7 8 9 10</p>
-        </div>
+    <aside class="tip" aria-labelledby="tip-title">
+      <svg class="bulb" viewBox="0 0 44 44" aria-hidden="true">
+        <g stroke-linejoin="round" stroke-linecap="round" fill="none" stroke-width="2.2">
+          <path stroke="#543331" fill="#ffcf62" d="M17 31c0-6-6.5-7-6.5-14a11.5 11.5 0 0 1 23 0c0 7-6.5 8-6.5 14Z"/>
+          <path stroke="#543331" d="M17 35h10m-8 4h6m-5-8v-9l-3-4m7 13v-9l3-4"/>
+          <path stroke="#dd8716" d="m6 6 2 2m28 0 2-2m0 12h4M2 18h4m-1 12 3-2m28 0 3 2"/>
+          <path stroke="#fff8d6" d="M15 16q.5-4 5-6"/>
+        </g>
+      </svg>
+      <div>
+        <h2 id="tip-title">Consejo para empezar</h2>
+        <p id="tip-text">Encuadra tu cara, hombros y manos con buena luz. Durante los 5 segundos, mantén la postura o haz el movimiento completo de LL, J, Ñ, Z o 10 con una sola mano.</p>
       </div>
-      <p>Para escribir un número como 2026, muestra cada dígito por separado. Para escribir CH o RR, muestra las letras una a una.</p>
-      <p><a href="https://www.minsalud.gob.bo/component/jdownloads/send/20-normas-discapacidad/702-guia-del-buen-trato-a-las-personas-con-discapacidad-en-los-servicios-de-salud?Itemid=519#page=46" target="_blank" rel="noopener noreferrer">Ver la lámina oficial de señas <span aria-hidden="true">↗</span></a></p>
-    </details>
-
-    <details class="card demo-help" id="demo-help" hidden>
-      <summary>Gestos de demostración</summary>
-      <p>Prueba con una mano. Mantén el gesto un momento frente a la cámara.</p>
-      <ul>
-        <li>✊ Puño cerrado</li>
-        <li>✋ Palma abierta</li>
-        <li>☝️ Índice arriba</li>
-        <li>👎 Pulgar abajo</li>
-        <li>👍 Pulgar arriba</li>
-        <li>✌️ Victoria</li>
-        <li>🤟 Te quiero</li>
-      </ul>
-    </details>
-
-    <section class="card training-card" id="entrenamiento" aria-labelledby="training-title">
+      <a class="tool" id="guide-open" href="#senas-bolivia" aria-haspopup="dialog"><svg class="icon icon-book" aria-hidden="true"><use href="assets/ui/icons.svg#book"/></svg> Guía de señas <svg class="icon icon-arrow" aria-hidden="true"><use href="assets/ui/icons.svg#arrow"/></svg></a>
+    </aside>
+    <section class="card saved-library" id="mis-senas" aria-labelledby="library-title">
       <div class="section-heading">
-        <h2 id="training-title">Entrenar mis señas</h2>
-        <span class="model-status" id="model-status">Sin modelo propio</span>
+        <h2 id="library-title"><svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#hand"/></svg> Señas guardadas <span id="library-count" hidden></span></h2>
+        <button class="tool" id="library-manage" type="button" aria-controls="entrenamiento">
+          <svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#learn"/></svg> Gestionar mis señas
+        </button>
       </div>
-      <p>Graba al menos dos señas estáticas, con 20 ejemplos por seña. Mantén la forma y varía un poco el ángulo y la distancia durante cada grabación.</p>
-      <form class="sample-form" id="sample-form">
-        <div class="field">
-          <label for="sample-label">Palabra o letra</label>
-          <input id="sample-label" type="text" maxlength="32" placeholder="Ej. A" list="sample-labels" required>
-          <datalist id="sample-labels"></datalist>
-        </div>
-        <button class="button secondary" id="capture" type="submit" disabled>Grabar 5 segundos</button>
-      </form>
-      <p class="training-feedback" id="training-feedback" role="status">Activa la cámara para grabar ejemplos.</p>
-      <ul class="sample-list" id="sample-list" aria-label="Señas grabadas" hidden></ul>
-      <div class="training-actions">
-        <button class="button primary" id="train" type="button" disabled>Entrenar red neuronal</button>
-        <progress id="training-progress" aria-label="Progreso del entrenamiento" max="100" value="0" hidden></progress>
+      <p id="library-status" role="status">Cargando tus señas…</p>
+      <div id="library-signs" class="saved-grid"></div>
+      <details id="pretraining-info" hidden>
+        <summary id="pretraining-title">Señas precargadas</summary>
+        <p>Ya puedes usar estas señas sin grabarlas. Pulsa una letra o un número para ver cómo hacerlo.</p>
+        <div id="pretrained-signs"></div>
+        <p id="motion-references"></p>
+      </details>
+    </section>
+    <footer><svg class="icon icon-lock" aria-hidden="true"><use href="assets/ui/icons.svg#lock"/></svg> Python procesa la cámara en este equipo. Los fotogramas se descartan.</footer>
+  </main>
+
+  <dialog id="example-dialog" aria-labelledby="example-title" aria-describedby="example-hint">
+    <div class="section-heading">
+      <h2 id="example-title"></h2>
+      <form method="dialog"><button class="tool" aria-label="Cerrar ejemplo" autofocus><svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#close"/></svg></button></form>
+    </div>
+    <div id="example-photo"></div>
+    <p id="example-hint" aria-live="polite"></p>
+    <div id="example-picker" role="group" aria-label="Elegir otra seña"></div>
+    <p class="example-source">Lámina de Germán García B. · <a href="https://www.minsalud.gob.bo/component/jdownloads/send/20-normas-discapacidad/702-guia-del-buen-trato-a-las-personas-con-discapacidad-en-los-servicios-de-salud?Itemid=519#page=46" target="_blank" rel="noopener noreferrer">Ministerio de Salud y Deportes de Bolivia (PDF, pág. 46) ↗</a></p>
+  </dialog>
+
+  <dialog id="guide" aria-labelledby="guide-title">
+    <div class="section-heading">
+      <h2 id="guide-title"><svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#book"/></svg> Guía de señas</h2>
+      <form method="dialog"><button class="tool" aria-label="Cerrar guía" autofocus><svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#close"/></svg></button></form>
+    </div>
+    <div class="guide-nav" role="navigation" aria-label="Secciones de la guía">
+      <a href="#senas-bolivia" aria-controls="bolivia-panel">Señas de Bolivia</a>
+      <a href="#senas-guardadas" aria-controls="saved-panel">Señas guardadas internas</a>
+      <a href="#ministerio" aria-controls="ministry-panel">Del Ministerio</a>
+    </div>
+    <section id="bolivia-panel" hidden>
+      <h3>Abecedario y números en LSB</h3>
+      <p>Elige un video para ver la posición de las manos y los movimientos. Se abrirá en otra pestaña.</p>
+      <div class="guide-resources">
+        <a href="https://www.youtube.com/watch?v=03JluZsqVhs" target="_blank" rel="noopener noreferrer">
+          <span class="resource-mark" aria-hidden="true">Aa</span>
+          <span><strong>Abecedario en señas</strong>Proyecto Amparita · YouTube</span>
+        </a>
+        <a href="https://www.youtube.com/watch?v=Rtyn_dSUaug" target="_blank" rel="noopener noreferrer">
+          <span class="resource-mark" aria-hidden="true">123</span>
+          <span><strong>Números del 1 al 50</strong>Dilo en Señas Bolivia · YouTube</span>
+        </a>
+      </div>
+      <p>El traductor reconoce las letras y los números del 0 al 10. Para números mayores, muestra un dígito a la vez.</p>
+    </section>
+    <section id="saved-panel" hidden>
+      <h3>Letras y números de tu perfil</h3>
+      <p id="saved-status" role="status"></p>
+      <div id="saved-signs" class="saved-grid"></div>
+      <a class="button secondary" href="#entrenamiento"><svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#learn"/></svg> Guardar otra seña</a>
+    </section>
+    <section id="ministry-panel" hidden>
+      <h3>Material oficial de Bolivia</h3>
+      <p>Para ver fotos de las manos, abre la lámina del Ministerio de Salud y Deportes. Si el PDF se descarga, ve a la página 46, anexo 14.3.</p>
+      <div class="guide-resources">
+        <a href="https://www.minsalud.gob.bo/component/jdownloads/send/20-normas-discapacidad/702-guia-del-buen-trato-a-las-personas-con-discapacidad-en-los-servicios-de-salud?Itemid=519#page=46" target="_blank" rel="noopener noreferrer">
+          <span class="resource-mark" aria-hidden="true">46</span>
+          <span><strong>Abecedario y números del 1 al 10</strong>Ministerio de Salud y Deportes · PDF</span>
+        </a>
       </div>
     </section>
+  </dialog>
 
-    <footer>El reconocimiento se ejecuta en tu navegador. Los datos de entrenamiento se guardan en este navegador como coordenadas de las manos.</footer>
-  </main>
+  <dialog id="help" aria-labelledby="help-title">
+    <div class="section-heading">
+      <h2 id="help-title"><svg class="icon icon-book" aria-hidden="true"><use href="assets/ui/icons.svg#book"/></svg> <span id="help-heading">Cómo usar el traductor</span></h2>
+      <form method="dialog"><button class="tool" aria-label="Cerrar ayuda" autofocus><svg class="icon icon-close" aria-hidden="true"><use href="assets/ui/icons.svg#close"/></svg></button></form>
+    </div>
+    <ol>
+      <li><strong>Activa la cámara.</strong> Encuadra tu cara, hombros y manos. Para ampliar la imagen, pulsa «Pantalla completa» sobre la cámara. Usa «Salir» o Esc para volver.</li>
+      <li><strong>Pulsa «Leer seña».</strong> Mantén la posición o repite el movimiento durante 5 segundos. La misma lectura usa el modelo LSB, las señas precargadas y tus ejemplos personales.</li>
+      <li><strong>Revisa el resultado.</strong> La confianza estimada indica cuánto apoyo recibió cada seña durante los 5 segundos. El porcentaje puede bajar si la mano sale del encuadre o si varias señas se parecen. No garantiza un acierto.</li>
+      <li><strong>Elige otra posibilidad</strong> si coincide mejor con tu seña. Si ya la añadiste, la elección reemplaza la última seña en el texto. Si la lectura es dudosa, elige una opción o vuelve a intentarlo.</li>
+      <li><strong>Forma tu texto.</strong> Pulsa «Añadir seña» o activa «Añadir automáticamente». Puedes corregir el texto y usar «Espacio» entre palabras.</li>
+    </ol>
+    <p class="help-note">Abre «Guardar y gestionar mis señas». Para LL, J, Ñ, Z o 10 pulsa «Grabar movimiento · 5 s» y haz un recorrido completo con una sola mano. Para una postura fija pulsa «Grabar 5 s». Con «Seguir entrenando» puedes sumar más ejemplos.</p>
+    <div class="sign-catalog" id="lsb-help">
+      <h3>Abecedario</h3>
+      <p class="sign-symbols">A B C D E F G H I J K L LL M N Ñ O P Q R S T U V W X Y Z</p>
+      <h3>Números</h3>
+      <p class="sign-symbols">0 1 2 3 4 5 6 7 8 9 10</p>
+      <p>Practica con SOL o 2026, una seña por lectura. El modelo comparte la seña de la O y el 0. Después de un dígito escribe 0. En los demás casos escribe O. Puedes corregirlo en «Tu texto».</p>
+      <a href="https://www.minsalud.gob.bo/component/jdownloads/send/20-normas-discapacidad/702-guia-del-buen-trato-a-las-personas-con-discapacidad-en-los-servicios-de-salud?Itemid=519#page=46" target="_blank" rel="noopener noreferrer">Ver la lámina oficial de señas (PDF) ↗</a>
+    </div>
+  </dialog>
 </body>
 </html>
