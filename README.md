@@ -14,7 +14,7 @@ Prototipo que reconoce el abecedario y los números de la Lengua de Señas Boliv
    python iniciar.py
    ```
 
-5. Para conservar tu perfil abre [localhost:8000](http://localhost:8000/) en el mismo navegador y recarga con **Ctrl + F5**. Python sirve la aplicación en [localhost:8001](http://localhost:8001/) y también intenta usar el puerto 8000 en IPv6 si está libre. Si el servidor anterior de PHP ocupa el 8000, puede seguir mostrando la interfaz actualizada. En ambos casos los cálculos se hacen en la API Python del puerto 8001. Al cambiar de puerto el navegador utiliza otro perfil local.
+5. Para conservar tu perfil abre [localhost:8000](http://localhost:8000/) en el mismo navegador y recarga con **Ctrl + F5**. Python sirve la aplicación en ese puerto si está disponible. Si hay un servidor anterior usando el 8000, abre [localhost:8001](http://localhost:8001/). En ambos casos el reconocimiento y el entrenamiento se ejecutan en Python.
 6. Pulsa **Activar cámara** y permite el acceso en Chrome. En la parte superior verás si se cargaron tus señas guardadas.
 7. Encuadra la cara, los hombros y las manos. Pulsa **Leer seña** y mantén la posición o repite el movimiento durante 5 segundos. Una sola lectura consulta el modelo LSB, las posturas precargadas y tus ejemplos personales.
 8. Verás una letra o número principal, su fuente, la **Confianza estimada** y hasta tres opciones parecidas. Pulsa una opción para seleccionarla. Si la lectura es dudosa, elige una seña o vuelve a intentarlo. Puedes desactivar **Leer en voz alta**.
@@ -36,9 +36,9 @@ Para practicar **SOL**, muestra la S, la O y la L por separado. Para escribir **
 
 ### Comprobar el servidor
 
-Abre [el estado del motor](http://127.0.0.1:8001/api/ready). Debe indicar Python, MediaPipe y ONNX Runtime. Si solo está ejecutándose el servidor anterior de PHP, hace falta iniciar Python.
+Abre [el estado del motor](http://127.0.0.1:8001/api/ready). Debe indicar Python, MediaPipe y ONNX Runtime.
 
-**Privacidad.** La API y los modelos funcionan en este equipo. El navegador envía fotogramas JPEG a Python por la interfaz local de red. Se descartan tras extraer los puntos. El servidor Python bloquea la descarga de la carpeta `database`. El servidor antiguo iniciado con `php -S localhost:8000 -t .` sin `router.php` puede exponer la copia SQL en ese puerto. Para usar solo Python, cierra el servidor antiguo en su propia terminal y vuelve a iniciar el traductor. Mantén el ZIP, la copia SQL y los datos de participantes en privado.
+**Privacidad.** La API y los modelos funcionan en este equipo. El navegador envía fotogramas JPEG al servidor Python local. Los fotogramas se descartan después de extraer los puntos. Conserva el ZIP, la copia SQL y los datos de participantes en privado.
 
 ### Usar las señas precargadas
 
@@ -71,7 +71,7 @@ El archivo `database/schema.sql` incluye la estructura de `sign_profiles` y `sig
 1. Si grabaste más señas, actualiza la copia desde la carpeta del proyecto en el equipo de origen. El siguiente comando reemplaza `database/schema.sql`. Guarda una copia aparte si quieres conservar la versión anterior.
 
    ```powershell
-   C:\xampp\php\php.exe database\export.php
+   & "$env:LOCALAPPDATA\TraductorLSB\venv\Scripts\python.exe" database\export.py
    ```
 
 2. En el equipo de destino, inicia MySQL y Apache, abre phpMyAdmin e importa el archivo como se indica en el paso 3 de instalación. Para restaurar todos los datos de la copia utiliza una base vacía. Si ya existe un perfil con el mismo identificador, se conserva completo y se omite su importación.
@@ -165,6 +165,8 @@ La demo reconoce las cinco vocales y las demás letras estáticas. El entrenamie
 - `lsb/classifier.py` normaliza los 21 puntos respecto a la muñeca y el tamaño de la mano, compara vecinos y entrena una red de 32 neuronas ocultas con NumPy.
 - `lsb/motion.py` analiza los trazos y compara los 16 pasos de cada recorrido. `lsb/reading.py` combina las fuentes y devuelve el resultado, la confianza y las alternativas.
 - `app.mjs`, `ui.mjs`, `examples.mjs` y `sign-guide.mjs` se encargan de la interfaz, la captura, los dibujos, la voz y el texto. El reconocimiento y el entrenamiento se ejecutan en Python.
+- `database/export.py` genera con Python el respaldo completo de MySQL.
+- `.gitattributes` excluye del cálculo de lenguajes de GitHub los paquetes de JavaScript de terceros que ya se entregan con el proyecto. El código de la interfaz permanece en JavaScript y el servidor, reconocimiento, entrenamiento y evaluación usan Python.
 - Los pesos preentrenados y el preprocesamiento LSB adaptado provienen de Freddy Villca Villegas. La licencia MIT está en `assets/lsb/LICENSE.txt`. Se usó la revisión [50ea194 del proyecto original](https://github.com/freddxvill/Proyecto_Traductor_de_la_LSB/tree/50ea19478709fcbb9f9ac4584f4d27ed59329c4f).
 
 ## Pruebas

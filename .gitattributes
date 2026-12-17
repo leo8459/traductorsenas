@@ -1,0 +1,7 @@
+# Librerías de terceros incluidas para ejecutar la cámara y ONNX en el navegador.
+assets/mediapipe/** linguist-vendored
+assets/onnxruntime/** linguist-vendored
+assets/**/*.mjs.map linguist-generated
+
+# Código propio del servidor, reconocimiento, entrenamiento y evaluación.
+*.py linguist-detectable
