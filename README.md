@@ -2,8 +2,6 @@
 
 Aplicación web local que usa la cámara para reconocer letras y números de la LSB y añadirlos a un texto editable. El navegador muestra la interfaz; el reconocimiento y el entrenamiento se ejecutan en Python en el mismo equipo.
 
-> **Alcance:** es un prototipo para reconocer señas aisladas. No traduce una conversación continua ni genera palabras automáticamente. La confianza que muestra es una estimación del modelo, no una medida certificada de exactitud.
-
 ## Funcionalidades
 
 - Leer una seña con la cámara durante cinco segundos y mostrar la letra o el número más probable.
@@ -14,18 +12,7 @@ Aplicación web local que usa la cámara para reconocer letras y números de la 
 - Consultar ejemplos y materiales de referencia de la LSB.
 - Reconocer las letras y los números del **0 al 10**. Para **CH** y **RR**, se agregan las letras correspondientes por separado. El modelo comparte la seña de **O** y **0**, por lo que puede ser necesario corregir el resultado según el contexto.
 
-## Tecnologías y arquitectura
 
-| Parte | Tecnología | Función |
-| --- | --- | --- |
-| Interfaz | HTML, CSS y módulos JavaScript | Cámara, guía, entrenamiento, lectura y editor de texto. No necesita Node.js ni un paso de compilación. |
-| Servidor local | Python, Flask y Waitress | Publica la interfaz y ofrece la API en el equipo. |
-| Visión | OpenCV, MediaPipe y ONNX Runtime | Detecta manos y cuerpo, extrae puntos y ejecuta el modelo LSB incorporado. |
-| Clasificación personal | NumPy | Compara ejemplos guardados y entrena un clasificador del perfil. |
-| Persistencia | MySQL y PyMySQL | Guarda perfiles, ejemplos, movimientos y plantillas precargadas. |
-| Modelos y recursos | Archivos incluidos en `assets/` | Modelos de visión, runtime y recursos de la interfaz. |
-
-El servidor procesa los fotogramas localmente. El navegador los envía al servidor Python del mismo equipo; Python extrae los puntos de la mano y descarta el fotograma. Los perfiles y ejemplos que guardes se almacenan en MySQL.
 
 ## Requisitos
 
