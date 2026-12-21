@@ -8,7 +8,7 @@ from evaluar import evaluate
 from lsb.classifier import Classifier, normalize, train
 from lsb.motion import recognize
 from lsb.reading import choose
-from lsb.storage import references, transaction
+from lsb.storage import cargar_referencias, transaccion
 from lsb.vision import Frame
 
 
@@ -24,8 +24,8 @@ PATHS = {
 class MotorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with transaction() as cur:
-            cls.photos, _ = references(cur)
+        with transaccion() as cursor:
+            cls.photos, _ = cargar_referencias(cursor)
         cls.shapes = {item['label']: np.array(item['samples'][0]) for item in cls.photos}
 
     def simulate(self, label, path=None, steps=24, mirror=1, delay=70):
@@ -71,9 +71,9 @@ class MotorTests(unittest.TestCase):
                 for i, label in enumerate('AB')]
         model = train(data)
         continued = train(data[::-1], model)
-        self.assertEqual(continued['labels'], ['B','A'])
-        self.assertEqual(len(continued['inputWeights']), 131*32)
-        self.assertTrue(np.isfinite(continued['outputWeights']).all())
+        self.assertEqual(continued['etiquetas'], ['B','A'])
+        self.assertEqual(len(continued['pesos_entrada']), 131*32)
+        self.assertTrue(np.isfinite(continued['pesos_salida']).all())
 
     def test_o_and_zero(self):
         votes = [dict(time=i*150, saved={}, template={'label':'O','score':.8},

@@ -51,9 +51,9 @@ Las 7 imágenes de **CH, J, LL, Ñ, RR, Z y 10** incluyen movimientos. Una foto 
 En phpMyAdmin puedes comprobar el contenido con esta consulta.
 
 ```sql
-SELECT kind, COUNT(*) AS cantidad, GROUP_CONCAT(label ORDER BY label) AS etiquetas
-FROM traductor_senas.pretraining_signs
-GROUP BY kind;
+SELECT tipo, COUNT(*) AS cantidad, GROUP_CONCAT(etiqueta ORDER BY etiqueta) AS etiquetas
+FROM traductor_senas.senas_precargadas
+GROUP BY tipo;
 ```
 
 **Regenerar las plantillas de consulta es opcional.** Después de instalar las dependencias, ejecuta en PowerShell desde la carpeta del proyecto.
@@ -66,7 +66,28 @@ El importador espera las 40 imágenes PNG de esta lámina en la raíz del ZIP. V
 
 ### Migrar la base completa
 
-El archivo `database/schema.sql` incluye la estructura de `sign_profiles` y `sign_classes`, las claves, la fecha de actualización de cada perfil, el modelo personalizado si existe y todos los ejemplos de cada seña en su orden original. Incluye las secuencias de `sign_motions`, las plantillas y referencias de `pretraining_signs` y el ZIP completo en `pretraining_archive`, dividido en partes ordenadas por `part_no` para respetar el límite de MySQL. Es una copia del momento de la exportación.
+El archivo `database/schema.sql` incluye la estructura de `perfiles` y `senas`, las claves, la fecha de actualización de cada perfil, el modelo personalizado si existe y todos los ejemplos de cada seña en su orden original. Incluye las secuencias de `movimientos_senas`, las plantillas y referencias de `senas_precargadas` y el ZIP completo en `archivos_preentrenamiento`, dividido en partes ordenadas por `numero_parte` para respetar el límite de MySQL. Es una copia del momento de la exportación.
+
+### Tablas de la base de datos
+
+Los nombres de tablas, columnas e índices están en español. `id_perfil` conecta las señas y los movimientos con su perfil. Las claves foráneas eliminan automáticamente esos datos relacionados cuando se elimina una seña o un perfil.
+
+| Tabla | Qué guarda | Columnas principales |
+| --- | --- | --- |
+| `perfiles` | Cada perfil personal del navegador y los pesos de su modelo entrenado. | `id_perfil`, `modelo_json`, `actualizado_en` |
+| `senas` | Las letras o números guardados por perfil, su orden y sus ejemplos de postura. | `id_perfil`, `etiqueta`, `orden`, `ejemplos_json` |
+| `movimientos_senas` | Los recorridos grabados para señas como J, LL, Ñ, Z y 10. | `id_perfil`, `etiqueta`, `numero_grabacion`, `trayectoria_json` |
+| `senas_precargadas` | Plantillas de señas preparadas desde el archivo de preentrenamiento. | `huella_sha256`, `etiqueta`, `tipo`, `rasgos_json` |
+| `archivos_preentrenamiento` | El ZIP original dividido en partes para guardarlo en MySQL. | `huella_sha256`, `numero_parte`, `nombre_archivo`, `datos` |
+
+Si ya tienes una base con los nombres antiguos, primero crea un respaldo SQL desde **phpMyAdmin → Exportar**. Después aplica la migración y actualiza el archivo de copia del proyecto:
+
+```powershell
+& "$env:LOCALAPPDATA\TraductorLSB\venv\Scripts\python.exe" database\migrar_esquema.py
+& "$env:LOCALAPPDATA\TraductorLSB\venv\Scripts\python.exe" database\export.py
+```
+
+La migración renombra las tablas y columnas, ajusta sus claves foráneas y traduce los nombres internos del modelo y los tipos de seña. La exportación deja `database/schema.sql` con el esquema y los datos actuales. La migración conserva los registros existentes y se puede volver a ejecutar después de completarse.
 
 1. Si grabaste más señas, actualiza la copia desde la carpeta del proyecto en el equipo de origen. El siguiente comando reemplaza `database/schema.sql`. Guarda una copia aparte si quieres conservar la versión anterior.
 
@@ -78,9 +99,9 @@ El archivo `database/schema.sql` incluye la estructura de `sign_profiles` y `sig
 3. Para comprobar los datos, abre la pestaña **SQL** de phpMyAdmin y ejecuta la consulta.
 
    ```sql
-   SELECT label AS sena, JSON_LENGTH(samples_json) AS ejemplos
-   FROM traductor_senas.sign_classes
-   ORDER BY profile_id, class_order;
+   SELECT etiqueta AS sena, JSON_LENGTH(ejemplos_json) AS ejemplos
+   FROM traductor_senas.senas
+   ORDER BY id_perfil, orden;
    ```
 
 El navegador identifica el perfil mediante un dato local. Al cambiar de equipo, navegador, dirección o puerto, la aplicación puede mostrar un perfil nuevo aunque las filas importadas estén en MySQL.
@@ -95,7 +116,7 @@ Abre **Guía de señas** en el menú superior. Desde el puerto 8000 puedes entra
 
 ### Pasar a MySQL los datos guardados anteriormente
 
-La versión anterior guardaba el perfil en el navegador. Para migrarlo, inicia MySQL y el servidor que usabas antes. Abre esta versión desde **el mismo perfil de Chrome y la misma dirección** donde entrenaste las señas. La aplicación detecta el perfil local y lo copia a MySQL automáticamente. Abre **Guardar y gestionar mis señas** debajo de la cámara para ver el mensaje **«Perfil anterior migrado y guardado en MySQL»**. Conserva los datos del sitio hasta confirmar la migración. En phpMyAdmin puedes verificarla abriendo `traductor_senas` y revisando que haya registros en `sign_profiles` y `sign_classes`.
+La versión anterior guardaba el perfil en el navegador. Para migrarlo, inicia MySQL y el servidor que usabas antes. Abre esta versión desde **el mismo perfil de Chrome y la misma dirección** donde entrenaste las señas. La aplicación detecta el perfil local y lo copia a MySQL automáticamente. Abre **Guardar y gestionar mis señas** debajo de la cámara para ver el mensaje **«Perfil anterior migrado y guardado en MySQL»**. Conserva los datos del sitio hasta confirmar la migración. En phpMyAdmin puedes verificarla abriendo `traductor_senas` y revisando que haya registros en `perfiles` y `senas`.
 
 ## Señas disponibles
 
@@ -116,12 +137,12 @@ El modelo incluye las 27 letras de la A a la Z con Ñ, la seña de LL y los núm
 | Z | Con el índice, traza una línea horizontal, una diagonal hacia abajo y otra horizontal. |
 | 10 | Con el puño cerrado, levanta el pulgar y muévelo de lado a lado. |
 
-La cámara toma puntos de la mano y guarda 16 pasos por recorrido en `sign_motions`. Cada paso conserva el desplazamiento y la forma de la mano. El video queda en el dispositivo y se descarta. Los antiguos ejemplos de postura se conservan. Si habías grabado alguna de estas cinco señas antes de esta actualización, vuelve a grabar su recorrido para personalizarlo.
+La cámara toma puntos de la mano y guarda 16 pasos por recorrido en `movimientos_senas`. Cada paso conserva el desplazamiento y la forma de la mano. El video queda en el dispositivo y se descarta. Los antiguos ejemplos de postura se conservan. Si habías grabado alguna de estas cinco señas antes de esta actualización, vuelve a grabar su recorrido para personalizarlo.
 
 Para comprobar los movimientos guardados en phpMyAdmin, ejecuta esta consulta.
 
 ```sql
-SELECT label, COUNT(*) AS movimientos FROM traductor_senas.sign_motions GROUP BY label;
+SELECT etiqueta, COUNT(*) AS movimientos FROM traductor_senas.movimientos_senas GROUP BY etiqueta;
 ```
 
 ## Guardar tus propias señas

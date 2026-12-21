@@ -31,10 +31,10 @@ def softmax(values):
 
 
 def weights(model):
-    return (np.asarray(model['inputWeights']).reshape(32, 131),
-            np.asarray(model['hiddenBiases'], dtype=float),
-            np.asarray(model['outputWeights']).reshape(-1, 32),
-            np.asarray(model['outputBiases'], dtype=float))
+    return (np.asarray(model['pesos_entrada']).reshape(32, 131),
+            np.asarray(model['sesgos_ocultos'], dtype=float),
+            np.asarray(model['pesos_salida']).reshape(-1, 32),
+            np.asarray(model['sesgos_salida'], dtype=float))
 
 
 def train(classes, previous=None):
@@ -52,8 +52,8 @@ def train(classes, previous=None):
     if previous:
         w, b, old_v, old_c = weights(previous)
         for i, label in enumerate(labels):
-            if label in previous['labels']:
-                old = previous['labels'].index(label)
+            if label in previous['etiquetas']:
+                old = previous['etiquetas'].index(label)
                 v[i], c[i] = old_v[old], old_c[old]
     size = min(70, max(map(len, data)))
     targets = np.repeat(np.eye(len(rows)), size, axis=0)
@@ -71,8 +71,8 @@ def train(classes, previous=None):
             c -= rate * error.sum(axis=0)
             w -= rate * gradient.T @ x
             b -= rate * gradient.sum(axis=0)
-    return dict(labels=labels, inputWeights=w.ravel().tolist(), hiddenBiases=b.tolist(),
-                outputWeights=v.ravel().tolist(), outputBiases=c.tolist())
+    return dict(etiquetas=labels, pesos_entrada=w.ravel().tolist(), sesgos_ocultos=b.tolist(),
+                pesos_salida=v.ravel().tolist(), sesgos_salida=c.tolist())
 
 
 def distances(features, samples, reference=False):
@@ -102,7 +102,7 @@ class Classifier:
         self.data = {row['label']: np.asarray(row['samples']) for row in classes
                      if row['label'] in STATIC and len(row['samples'])}
         self.reference = reference
-        self.model = model if model and set(model['labels']) <= self.data.keys() else None
+        self.model = model if model and set(model['etiquetas']) <= self.data.keys() else None
         if self.model:
             self.parameters = weights(model)
 
@@ -123,7 +123,7 @@ class Classifier:
         if self.model:
             w, b, v, c = self.parameters
             probs = softmax(v @ np.tanh(w @ features + b) + c)
-            agrees = self.model['labels'][probs.argmax()] == label and probs.max() >= 0.8
+            agrees = self.model['etiquetas'][probs.argmax()] == label and probs.max() >= 0.8
         radius = 0.215 if self.reference else (0.22 if agrees else 0.17)
         if distance > radius:
             return {}

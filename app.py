@@ -12,7 +12,8 @@ from lsb import LABELS, MOTION, ROOT
 from lsb.classifier import train
 from lsb.motion import recognize
 from lsb.reading import read
-from lsb.storage import load, migrate_legacy, references, save_class, transaction
+from lsb.storage import (cargar_perfil, cargar_referencias, guardar_sena,
+                         migrar_perfil_anterior, transaccion)
 from lsb.vision import Vision
 
 app = Flask(__name__, static_folder=None)
@@ -92,44 +93,44 @@ def public(profile):
 @app.post('/api/profile')
 def profile():
     body = request.get_json()
-    uid = identity(body)
-    with transaction() as cur:
+    id_perfil = identity(body)
+    with transaccion() as cursor:
         if 'legacy' in body:
-            migrate_legacy(cur, uid, body['legacy'])
-        return jsonify(profile=public(load(cur, uid)))
+            migrar_perfil_anterior(cursor, id_perfil, body['legacy'])
+        return jsonify(profile=public(cargar_perfil(cursor, id_perfil)))
 
 
 @app.get('/api/references')
 def catalog():
-    with transaction() as cur:
-        photos, motion = references(cur)
-    return jsonify(labels=[p['label'] for p in photos], motion=motion)
+    with transaccion() as cursor:
+        posturas, movimientos = cargar_referencias(cursor)
+    return jsonify(labels=[postura['label'] for postura in posturas], motion=movimientos)
 
 
 @app.post('/api/train')
 def training():
-    uid = identity(request.get_json())
-    with transaction() as cur:
-        data = load(cur, uid, edit=True)
-        model = train(data['classes'], data['model'])
-        cur.execute('UPDATE sign_profiles SET model_json=%s WHERE id=%s',
-                    (json.dumps(model, allow_nan=False), uid))
-        data['model'] = model
-        return jsonify(profile=public(data), count=len(model['labels']))
+    id_perfil = identity(request.get_json())
+    with transaccion() as cursor:
+        perfil = cargar_perfil(cursor, id_perfil, editar=True)
+        modelo = train(perfil['classes'], perfil['model'])
+        cursor.execute('UPDATE perfiles SET modelo_json=%s WHERE id_perfil=%s',
+                       (json.dumps(modelo, allow_nan=False), id_perfil))
+        perfil['model'] = modelo
+        return jsonify(profile=public(perfil), count=len(modelo['etiquetas']))
 
 
 @app.post('/api/remove')
 def remove():
     body = request.get_json()
-    uid, label = identity(body), body.get('label')
-    if label not in LABELS:
+    id_perfil, etiqueta = identity(body), body.get('label')
+    if etiqueta not in LABELS:
         abort(400)
-    with transaction() as cur:
-        data = load(cur, uid, edit=True)
-        cur.execute('DELETE FROM sign_classes WHERE profile_id=%s AND label=%s', (uid, label))
-        if data['model'] and label in data['model']['labels']:
-            cur.execute('UPDATE sign_profiles SET model_json=NULL WHERE id=%s', (uid,))
-        return jsonify(profile=public(load(cur, uid)))
+    with transaccion() as cursor:
+        perfil = cargar_perfil(cursor, id_perfil, editar=True)
+        cursor.execute('DELETE FROM senas WHERE id_perfil=%s AND etiqueta=%s', (id_perfil, etiqueta))
+        if perfil['model'] and etiqueta in perfil['model']['etiquetas']:
+            cursor.execute('UPDATE perfiles SET modelo_json=NULL WHERE id_perfil=%s', (id_perfil,))
+        return jsonify(profile=public(cargar_perfil(cursor, id_perfil)))
 
 
 @app.get('/api/ready')
@@ -204,19 +205,20 @@ def finish():
     if mode == 'read':
         data, photos = None, []
         try:
-            with transaction() as cur:
-                data = load(cur, identity(body)) if body.get('id') else None
-                photos, _ = references(cur)
+            with transaccion() as cursor:
+                perfil = cargar_perfil(cursor, identity(body)) if body.get('id') else None
+                posturas, _ = cargar_referencias(cursor)
         except pymysql.MySQLError:
             app.logger.warning('Lectura sin MySQL. Solo se utiliza el modelo local.')
-        result = read(frames, data or {'classes': []}, photos, vision(), body.get('afterDigit') is True)
+            perfil, posturas = None, []
+        result = read(frames, perfil or {'classes': []}, posturas, vision(), body.get('afterDigit') is True)
         return jsonify(result=result)
-    uid = identity(body)
-    with transaction() as cur:
-        data = load(cur, uid, edit=True)
-        item, added = record(frames, mode, data)
-        save_class(cur, uid, item)
-        return jsonify(profile=public(data), added=added)
+    id_perfil = identity(body)
+    with transaccion() as cursor:
+        perfil = cargar_perfil(cursor, id_perfil, editar=True)
+        sena, cantidad_agregada = record(frames, mode, perfil)
+        guardar_sena(cursor, id_perfil, sena)
+        return jsonify(profile=public(perfil), added=cantidad_agregada)
 
 
 if __name__ == '__main__':

@@ -77,54 +77,56 @@ def extract(data):
     return samples
 
 
-def save(path, data, samples):
-    digest = hashlib.sha256(data).hexdigest()
+def guardar_preentrenamiento(ruta_zip, contenido_zip, plantillas):
+    huella = hashlib.sha256(contenido_zip).hexdigest()
     with pymysql.connect(
         host=os.getenv("TRADUCTOR_DB_HOST", "127.0.0.1"),
         user=os.getenv("TRADUCTOR_DB_USER", "root"),
         password=os.getenv("TRADUCTOR_DB_PASSWORD", ""),
         database=os.getenv("TRADUCTOR_DB_NAME", "traductor_senas"), charset="utf8mb4", binary_prefix=True,
     ) as db, db.cursor() as cursor:
-        cursor.execute("""CREATE TABLE IF NOT EXISTS pretraining_archive (
-            sha256 CHAR(64) CHARACTER SET ascii NOT NULL,
-            part_no SMALLINT UNSIGNED NOT NULL,
-            filename VARCHAR(255) NOT NULL,
-            data MEDIUMBLOB NOT NULL,
-            PRIMARY KEY (sha256, part_no)
+        cursor.execute("""CREATE TABLE IF NOT EXISTS archivos_preentrenamiento (
+            huella_sha256 CHAR(64) CHARACTER SET ascii NOT NULL,
+            numero_parte SMALLINT UNSIGNED NOT NULL,
+            nombre_archivo VARCHAR(255) NOT NULL,
+            datos MEDIUMBLOB NOT NULL,
+            PRIMARY KEY (huella_sha256, numero_parte)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin""")
-        cursor.execute("""CREATE TABLE IF NOT EXISTS pretraining_signs (
-            sha256 CHAR(64) CHARACTER SET ascii NOT NULL,
-            label VARCHAR(2) NOT NULL,
-            kind ENUM('static','motion') NOT NULL,
-            features_json LONGTEXT NULL,
-            PRIMARY KEY (sha256, label)
+        cursor.execute("""CREATE TABLE IF NOT EXISTS senas_precargadas (
+            huella_sha256 CHAR(64) CHARACTER SET ascii NOT NULL,
+            etiqueta VARCHAR(2) NOT NULL,
+            tipo ENUM('estatica','movimiento') NOT NULL,
+            rasgos_json LONGTEXT NULL,
+            PRIMARY KEY (huella_sha256, etiqueta)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin""")
         db.begin()
-        for start in range(0, len(data), CHUNK):
-            cursor.execute("""INSERT INTO pretraining_archive (sha256, part_no, filename, data)
-                VALUES (%s,%s,%s,%s) ON DUPLICATE KEY UPDATE data=VALUES(data)""",
-                (digest, start // CHUNK, path.name, data[start:start + CHUNK]))
-        cursor.execute("SELECT data FROM pretraining_archive WHERE sha256=%s ORDER BY part_no", (digest,))
-        if b"".join(row[0] for row in cursor) != data:
-            raise RuntimeError("Falló la verificación del ZIP en MySQL.")
-        for label, sample in samples.items():
-            kind = "static" if sample else "motion"
-            cursor.execute("""INSERT INTO pretraining_signs (sha256, label, kind, features_json)
+        for inicio in range(0, len(contenido_zip), CHUNK):
+            cursor.execute("""INSERT INTO archivos_preentrenamiento
+                (huella_sha256, numero_parte, nombre_archivo, datos)
+                VALUES (%s,%s,%s,%s) ON DUPLICATE KEY UPDATE datos=VALUES(datos)""",
+                (huella, inicio // CHUNK, ruta_zip.name, contenido_zip[inicio:inicio + CHUNK]))
+        cursor.execute("SELECT datos FROM archivos_preentrenamiento "
+                       "WHERE huella_sha256=%s ORDER BY numero_parte", (huella,))
+        if b"".join(fila[0] for fila in cursor) != contenido_zip:
+            raise RuntimeError("Fallo la verificacion del archivo ZIP en MySQL.")
+        for etiqueta, muestra in plantillas.items():
+            tipo = "estatica" if muestra else "movimiento"
+            cursor.execute("""INSERT INTO senas_precargadas
+                (huella_sha256, etiqueta, tipo, rasgos_json)
                 VALUES (%s,%s,%s,%s) ON DUPLICATE KEY UPDATE
-                kind=VALUES(kind), features_json=VALUES(features_json)""",
-                (digest, label, kind, json.dumps(sample, allow_nan=False) if sample else None))
+                tipo=VALUES(tipo), rasgos_json=VALUES(rasgos_json)""",
+                (huella, etiqueta, tipo, json.dumps(muestra, allow_nan=False) if muestra else None))
         db.commit()
-    print(f"ZIP verificado: {digest}")
-
+    print(f"ZIP verificado: {huella}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("zip", type=Path)
     args = parser.parse_args()
-    data = args.zip.read_bytes()
-    samples = extract(data)
-    missing = [label for label, sample in samples.items() if not sample and label not in MOTION]
-    if missing:
-        raise ValueError(f"No se pudo obtener una postura para {missing}. Se conserva la base anterior.")
-    save(args.zip, data, samples)
-    print(f"{len(samples)} imágenes, {len(samples) - len(MOTION)} posturas y {len(MOTION)} referencias de movimiento.")
+    contenido_zip = args.zip.read_bytes()
+    plantillas = extract(contenido_zip)
+    faltantes = [etiqueta for etiqueta, muestra in plantillas.items() if not muestra and etiqueta not in MOTION]
+    if faltantes:
+        raise ValueError(f"No se pudo obtener una postura para {faltantes}. Se conserva la base anterior.")
+    guardar_preentrenamiento(args.zip, contenido_zip, plantillas)
+    print(f"{len(plantillas)} imágenes, {len(plantillas) - len(MOTION)} posturas y {len(MOTION)} referencias de movimiento.")

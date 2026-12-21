@@ -9,9 +9,9 @@ import pymysql
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TABLES = (
-    'sign_profiles', 'sign_classes', 'sign_motions',
-    'pretraining_archive', 'pretraining_signs',
+TABLAS = (
+    'perfiles', 'senas', 'movimientos_senas',
+    'archivos_preentrenamiento', 'senas_precargadas',
 )
 
 
@@ -36,9 +36,9 @@ def export():
             cursor.execute("SET SESSION time_zone = '+00:00'")
             cursor.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
             cursor.execute('START TRANSACTION WITH CONSISTENT SNAPSHOT')
-            cursor.execute('SELECT id, model_json, updated_at FROM sign_profiles ORDER BY id')
-            profiles = cursor.fetchall()
-            if not profiles:
+            cursor.execute('SELECT id_perfil, modelo_json, actualizado_en FROM perfiles ORDER BY id_perfil')
+            perfiles = cursor.fetchall()
+            if not perfiles:
                 raise RuntimeError('No hay perfiles. Se conserva el respaldo anterior.')
 
             sql = [
@@ -50,8 +50,8 @@ def export():
                 'USE `traductor_senas`;',
                 '',
             ]
-            for table in TABLES:
-                cursor.execute(f'SHOW CREATE TABLE `{table}`')
+            for tabla in TABLAS:
+                cursor.execute(f'SHOW CREATE TABLE `{tabla}`')
                 create = cursor.fetchone()['Create Table']
                 sql.extend([
                     create.replace('CREATE TABLE ', 'CREATE TABLE IF NOT EXISTS ', 1) + ';',
@@ -63,81 +63,84 @@ def export():
                 "SET SESSION time_zone = '+00:00';",
                 'START TRANSACTION;',
             ])
-            class_count = sample_count = 0
-            for profile in profiles:
-                uid = literal(cursor, profile['id'])
-                model = literal(cursor, profile['model_json'])
-                updated = literal(cursor, profile['updated_at'])
+            sena_count = ejemplo_count = 0
+            for perfil in perfiles:
+                id_perfil = literal(cursor, perfil['id_perfil'])
+                modelo = literal(cursor, perfil['modelo_json'])
+                actualizado = literal(cursor, perfil['actualizado_en'])
                 sql.extend([
                     '',
-                    f'SET @lsb_perfil = {uid};',
-                    'SET @lsb_importar = NOT EXISTS (SELECT 1 FROM `sign_profiles` WHERE `id` = @lsb_perfil);',
-                    'INSERT INTO `sign_profiles` (`id`, `model_json`, `updated_at`)',
-                    f'SELECT @lsb_perfil, {model}, {updated} WHERE @lsb_importar;',
+                    f'SET @lsb_perfil = {id_perfil};',
+                    'SET @lsb_importar = NOT EXISTS (SELECT 1 FROM `perfiles` WHERE `id_perfil` = @lsb_perfil);',
+                    'INSERT INTO `perfiles` (`id_perfil`, `modelo_json`, `actualizado_en`)',
+                    f'SELECT @lsb_perfil, {modelo}, {actualizado} WHERE @lsb_importar;',
                 ])
 
                 cursor.execute(
-                    'SELECT label, class_order, samples_json FROM sign_classes '
-                    'WHERE profile_id=%s ORDER BY class_order', (profile['id'],),
+                    'SELECT etiqueta, orden, ejemplos_json FROM senas '
+                    'WHERE id_perfil=%s ORDER BY orden', (perfil['id_perfil'],),
                 )
-                for item in cursor.fetchall():
-                    label = literal(cursor, item['label'])
-                    count = len(json.loads(item['samples_json']))
+                for sena in cursor.fetchall():
+                    etiqueta = literal(cursor, sena['etiqueta'])
+                    cuenta = len(json.loads(sena['ejemplos_json']))
                     sql.extend([
                         '',
-                        f'-- Seña {item["label"]} con {count} ejemplos.',
-                        'INSERT INTO `sign_classes` (`profile_id`, `label`, `class_order`, `samples_json`)',
+                        f'-- Seña {sena["etiqueta"]} con {cuenta} ejemplos.',
+                        'INSERT INTO `senas` (`id_perfil`, `etiqueta`, `orden`, `ejemplos_json`)',
                         'SELECT @lsb_perfil, '
-                        f'{label}, {int(item["class_order"])}, '
-                        f'{literal(cursor, item["samples_json"])} WHERE @lsb_importar;',
+                        f'{etiqueta}, {int(sena["orden"])}, '
+                        f'{literal(cursor, sena["ejemplos_json"])} WHERE @lsb_importar;',
                     ])
-                    class_count += 1
-                    sample_count += count
+                    sena_count += 1
+                    ejemplo_count += cuenta
 
                 cursor.execute(
-                    'SELECT label, recording_no, trajectory_json FROM sign_motions '
-                    'WHERE profile_id=%s ORDER BY label, recording_no', (profile['id'],),
+                    'SELECT etiqueta, numero_grabacion, trayectoria_json FROM movimientos_senas '
+                    'WHERE id_perfil=%s ORDER BY etiqueta, numero_grabacion', (perfil['id_perfil'],),
                 )
-                for item in cursor.fetchall():
+                for movimiento in cursor.fetchall():
                     sql.extend([
-                        'INSERT INTO sign_motions (profile_id, label, recording_no, trajectory_json)',
-                        f'SELECT @lsb_perfil, {literal(cursor, item["label"])}, '
-                        f'{int(item["recording_no"])}, '
-                        f'{literal(cursor, item["trajectory_json"])} WHERE @lsb_importar;',
+                        'INSERT INTO movimientos_senas (id_perfil, etiqueta, numero_grabacion, trayectoria_json)',
+                        f'SELECT @lsb_perfil, {literal(cursor, movimiento["etiqueta"])}, '
+                        f'{int(movimiento["numero_grabacion"])}, '
+                        f'{literal(cursor, movimiento["trayectoria_json"])} WHERE @lsb_importar;',
                     ])
 
             sql.extend(['', '-- Archivo de preentrenamiento dividido para respetar max_allowed_packet.'])
-            cursor.execute('SELECT sha256, part_no, filename, data FROM pretraining_archive ORDER BY sha256, part_no')
-            for part in cursor.fetchall():
-                data = part['data']
+            cursor.execute('SELECT huella_sha256, numero_parte, nombre_archivo, datos '
+                           'FROM archivos_preentrenamiento ORDER BY huella_sha256, numero_parte')
+            for parte in cursor.fetchall():
+                datos = parte['datos']
                 sql.extend([
-                    'INSERT INTO pretraining_archive (sha256, part_no, filename, data)',
-                    f'VALUES ({literal(cursor, part["sha256"])}, {int(part["part_no"])}, '
-                    f'{literal(cursor, part["filename"])}, '
-                    f'FROM_BASE64({literal(cursor, base64.b64encode(data).decode("ascii"))}))',
-                    'ON DUPLICATE KEY UPDATE sha256=VALUES(sha256);',
+                    'INSERT INTO archivos_preentrenamiento (huella_sha256, numero_parte, nombre_archivo, datos)',
+                    f'VALUES ({literal(cursor, parte["huella_sha256"])}, {int(parte["numero_parte"])}, '
+                    f'{literal(cursor, parte["nombre_archivo"])}, '
+                    f'FROM_BASE64({literal(cursor, base64.b64encode(datos).decode("ascii"))}))',
+                    'ON DUPLICATE KEY UPDATE huella_sha256=VALUES(huella_sha256);',
                 ])
 
             cursor.execute(
-                'SELECT sha256, label, kind, features_json FROM pretraining_signs ORDER BY sha256, label'
+                'SELECT huella_sha256, etiqueta, tipo, rasgos_json '
+                'FROM senas_precargadas ORDER BY huella_sha256, etiqueta'
             )
-            template_count = 0
-            for item in cursor.fetchall():
+            plantilla_count = 0
+            for plantilla in cursor.fetchall():
                 sql.extend([
-                    'INSERT INTO pretraining_signs (sha256, label, kind, features_json)',
-                    f'VALUES ({literal(cursor, item["sha256"])}, {literal(cursor, item["label"])}, '
-                    f'{literal(cursor, item["kind"])}, {literal(cursor, item["features_json"])})',
-                    'ON DUPLICATE KEY UPDATE sha256=VALUES(sha256);',
+                    'INSERT INTO senas_precargadas (huella_sha256, etiqueta, tipo, rasgos_json)',
+                    f'VALUES ({literal(cursor, plantilla["huella_sha256"])}, '
+                    f'{literal(cursor, plantilla["etiqueta"])}, {literal(cursor, plantilla["tipo"])}, '
+                    f'{literal(cursor, plantilla["rasgos_json"])})',
+                    'ON DUPLICATE KEY UPDATE huella_sha256=VALUES(huella_sha256);',
                 ])
-                template_count += 1
+                plantilla_count += 1
 
             sql.extend([
                 '',
                 'COMMIT;',
                 'SET SESSION time_zone = @lsb_zona_anterior;',
                 'SET @lsb_perfil = NULL, @lsb_importar = NULL, @lsb_zona_anterior = NULL;',
-                f'-- Total de señas guardadas {class_count}. Total de ejemplos {sample_count}.',
-                f'-- Imágenes de preentrenamiento incluidas {template_count}.',
+                f'-- Total de señas guardadas {sena_count}. Total de ejemplos {ejemplo_count}.',
+                f'-- Imágenes de preentrenamiento incluidas {plantilla_count}.',
             ])
             db.commit()
     finally:
@@ -155,9 +158,9 @@ def export():
         if os.path.exists(temporary):
             os.unlink(temporary)
 
-    print(f'Base exportada a database/schema.sql con {len(profiles)} perfiles, '
-          f'{class_count} señas y {sample_count} ejemplos.')
-    print(f'Se incluyeron {template_count} imágenes y sus archivos ZIP.')
+    print(f'Base exportada a database/schema.sql con {len(perfiles)} perfiles, '
+          f'{sena_count} señas y {ejemplo_count} ejemplos.')
+    print(f'Se incluyeron {plantilla_count} imágenes y sus archivos ZIP.')
 
 
 if __name__ == '__main__':
