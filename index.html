@@ -53,12 +53,18 @@
               <path fill="#e1dbfc" d="M0 149Q48 63 114 109T250 155Q313 169 438 65T600 38V330H0Z"/>
               <path fill="#d6cdf9" d="M0 257Q53 205 121 242T261 246Q344 189 441 235T600 212V330H0Z"/>
             </svg>
-            <img class="welcome" src="assets/ui/saludo.png" alt="" fetchpriority="high">
+            <div class="welcome">
+              <img src="assets/ui/saludo-gorra.png" alt="" fetchpriority="high">
+              <svg class="wave-lines" viewBox="0 0 40 40" fill="none" stroke="#8865dd" stroke-width="4" stroke-linecap="round">
+                <path d="M5 14Q18 17 23 32"/>
+                <path d="M13 4Q29 8 35 24"/>
+              </svg>
+            </div>
             <svg class="twinkle" viewBox="0 0 38 42"><path fill="#8865dd" d="M16 7q1 14 14 16Q17 25 16 40 14 25 2 23 14 21 16 7"/><path fill="#a188ea" d="M31 0q1 6 7 7-6 1-7 8-1-7-7-8 6-1 7-7"/></svg>
           </div>
           <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
           <div class="capture-counter" id="capture-counter" role="status" hidden></div>
-          <button class="button outline camera-size" id="fullscreen-enter" type="button" aria-controls="workspace"><svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#expand"/></svg> Pantalla completa</button>
+          <button class="button outline camera-size" id="fullscreen-enter" type="button" aria-controls="workspace" aria-label="Pantalla completa" title="Pantalla completa"><svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#expand"/></svg> <span>Pantalla completa</span></button>
           <button class="button outline camera-size" id="fullscreen-exit" type="button" aria-label="Salir de pantalla completa" title="Salir de pantalla completa (Esc)" hidden><svg class="icon" aria-hidden="true"><use href="assets/ui/icons.svg#collapse"/></svg> Salir</button>
         </div>
         <p class="notice" id="camera-error" role="alert" hidden></p>

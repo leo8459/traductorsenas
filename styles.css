@@ -171,6 +171,7 @@ h2 .icon { color: var(--purple); width: 24px; height: 24px; }
 }
 .viewfinder {
   position: relative;
+  container-type: inline-size;
   overflow: hidden;
   aspect-ratio: 16 / 9;
   background: #eee9ff;
@@ -183,8 +184,36 @@ h2 .icon { color: var(--purple); width: 24px; height: 24px; }
   height: 100%;
 }
 .viewfinder video, .viewfinder canvas { object-fit: contain; transform: scaleX(-1); }
-.welcome { position: absolute; height: 91%; bottom: 0; left: 50%; transform: translateX(-50%); }
-.twinkle { position: absolute; width: 5%; right: 18%; top: 32%; }
+.camera-placeholder { container-type: size; }
+.welcome {
+  position: absolute;
+  width: min(88cqw, 92cqh);
+  aspect-ratio: 1;
+  bottom: -1px;
+  left: 50%;
+  translate: -50% 0;
+}
+.welcome img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.wave-lines { position: absolute; width: 11%; right: 3%; top: 25%; }
+.twinkle { position: absolute; width: 5%; left: 17%; top: 30%; }
+@media (prefers-reduced-motion: no-preference) {
+  .welcome { animation: welcome-in .75s ease-out; }
+  .wave-lines { animation: wave-accent 1.15s .45s ease-in-out 3 both; }
+  .twinkle { animation: sparkle 1.8s ease-in-out 2; }
+  [data-camera="loading"] .wave-lines { animation: wave-accent .9s ease-in-out infinite; }
+}
+@keyframes welcome-in {
+  from { opacity: 0; transform: translateY(10%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes wave-accent {
+  0% { opacity: 0; transform: translate(-12%, 12%); }
+  45% { opacity: 1; }
+  100% { opacity: 0; transform: translate(12%, -12%); }
+}
+@keyframes sparkle {
+  50% { opacity: .5; transform: scale(.65) rotate(15deg); }
+}
 .frame { position: absolute; inset: 6% 4%; pointer-events: none; color: #9478ea; }
 .frame i { position: absolute; width: 27px; height: 27px; border: solid currentColor; }
 .frame i:nth-child(1) { top: 0; left: 0; border-width: 3px 0 0 3px; border-radius: 10px 0 0; }
@@ -206,6 +235,9 @@ h2 .icon { color: var(--purple); width: 24px; height: 24px; }
   box-shadow: 0 2px 10px #2119371a;
 }
 .camera-size .icon { width: 18px; height: 18px; }
+@container (max-width: 540px) {
+  #fullscreen-enter span { display: none; }
+}
 .capture-counter {
   position: absolute;
   top: 12px;
@@ -569,7 +601,6 @@ body:has(.workspace.is-expanded) { overflow: hidden; }
   box-shadow: none;
 }
 .is-expanded .viewfinder { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
-.is-expanded .welcome { max-width: 100%; object-fit: contain; object-position: bottom; }
 .is-expanded .section-heading, .is-expanded .camera-options, .is-expanded .examples,
 .is-expanded .text-heading, .is-expanded .text-editor, .is-expanded .switch,
 .is-expanded .training-card:not([open]), .is-expanded .training-card > :not(.sample-form, .training-feedback),
